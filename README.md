@@ -1,2 +1,2 @@
-# -finguard_streaming_project
+# FinStream_project
 Financial Streaming Data Platform
