@@ -1,10 +1,12 @@
-from pyspark import pipelines as dp 
-from pyspark.sql.dataframe import DataFrame
 import pyspark.sql.functions as F
+from databricks.sdk.runtime import spark
+from pyspark import pipelines as dp
+from pyspark.sql.dataframe import DataFrame
+
 
 @dp.table(
-     name = "finstream_dev.silver.customers",
-     comment = "Customers data processe to silver layer from bronze"
+    name="finstream_dev.silver.customers",
+    comment="Customers data processe to silver layer from bronze",
 )
 @dp.expect_or_drop("valid_customer_id", "customer_id IS NOT NULL")
 def customers_silver() -> DataFrame:
@@ -33,7 +35,7 @@ def customers_silver() -> DataFrame:
         F.col("card_type"),
         F.col("email"),
         F.col("transaction_limit"),
-        F.col("update_timestamp")
+        F.col("update_timestamp"),
     )
-    
+
     return transformed_streaming_df
