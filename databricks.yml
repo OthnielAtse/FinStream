@@ -26,7 +26,6 @@ targets:
 
     workspace:
       host: https://dbc-6e8bb2f7-b658.cloud.databricks.com
-      auth_type: oauth-m2m
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
 
     variables:
@@ -37,7 +36,6 @@ targets:
 
     workspace:
       host: https://dbc-6e8bb2f7-b658.cloud.databricks.com
-      auth_type: oauth-m2m
       root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
 
     variables:
