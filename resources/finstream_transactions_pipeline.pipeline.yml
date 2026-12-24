@@ -1,0 +1,19 @@
+resources:
+  pipelines:
+    finstream_transactions_pipeline:
+      name: finstream_transactions_pipeline
+
+      libraries:
+        - glob:
+            include: ../src/transformations/**
+      
+      catalog: ${var.catalog}
+      schema: bronze
+
+      channel: CURRENT  
+      serverless: true
+
+      root_path: ../src
+
+      configuration:
+        finstreeam.catalog: ${var.catalog}

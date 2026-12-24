@@ -1,0 +1,51 @@
+# This is a Declarative Automation Bundle definition for finstream.
+bundle:
+  name: finstream
+  uuid: d2525818-c3b9-4718-95fc-72f6f0d8717f
+
+include:
+  - resources/*.yml
+
+# Variable declarations. These variables are assigned in the dev/prod targets below.
+variables:
+  catalog:
+    description: The catalog to use
+
+permissions:
+  - service_principal_name: 46f8267e-14fd-499f-bbce-fbc934efcc45
+    level: CAN_VIEW
+    
+  # Identité utilisée pour les déploiements locaux
+  - user_name: othnielatse1812@gmail.com
+    level: CAN_MANAGE
+
+  # Service Principal utilisé pour la production
+  - service_principal_name: 46f8267e-14fd-499f-bbce-fbc934efcc45
+    level: CAN_MANAGE
+
+targets:
+  dev:
+    mode: development
+    default: true
+
+    workspace:
+      host: https://dbc-6e8bb2f7-b658.cloud.databricks.com?w=7474654450629848
+      profile: FINSTREAM_DEV
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+
+    variables:
+      catalog: finstream_dev
+
+  prod:
+    mode: production
+
+    workspace:
+      host: https://dbc-6e8bb2f7-b658.cloud.databricks.com?w=7474654450629848
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+      profile: FINSTREAM_PROD
+
+    variables:
+      catalog: finstream_prod
+
+    run_as:
+      service_principal_name: 46f8267e-14fd-499f-bbce-fbc934efcc45

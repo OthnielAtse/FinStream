@@ -67,7 +67,6 @@ Desktop.ini
 
 # Databricks and local configuration
 .databricks/
-databricks.yml
 *.pem
 *.key
 
