@@ -9,7 +9,6 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      DATABRICKS_AUTH_TYPE: oauth-m2m
       DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
@@ -23,10 +22,31 @@ jobs:
 
       - name: Check authentication variables
         run: |
-          test -n "$DATABRICKS_HOST" || (echo "DATABRICKS_HOST is missing" && exit 1)
-          test -n "$DATABRICKS_CLIENT_ID" || (echo "DATABRICKS_CLIENT_ID is missing" && exit 1)
-          test -n "$DATABRICKS_CLIENT_SECRET" || (echo "DATABRICKS_CLIENT_SECRET is missing" && exit 1)
-          echo "All authentication variables are configured."
+          test -n "$DATABRICKS_HOST"
+          test -n "$DATABRICKS_CLIENT_ID"
+          test -n "$DATABRICKS_CLIENT_SECRET"
+          echo "Authentication variables are configured."
 
-      - name: Authenticate with Databricks
+      - name: Request limited OAuth token
+        run: |
+          RESPONSE=$(curl --fail --silent --show-error \
+            --request POST \
+            --url "${DATABRICKS_HOST}/oidc/v1/token" \
+            --user "${DATABRICKS_CLIENT_ID}:${DATABRICKS_CLIENT_SECRET}" \
+            --data "grant_type=client_credentials" \
+            --data-urlencode "scope=identity")
+
+          TOKEN=$(echo "$RESPONSE" | jq -r '.access_token')
+
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "OAuth token generation failed."
+            exit 1
+          fi
+
+          echo "::add-mask::$TOKEN"
+          echo "DATABRICKS_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+          echo "Limited OAuth token successfully generated."
+
+      - name: Test Databricks authentication
         run: databricks current-user me
