@@ -22,9 +22,9 @@ jobs:
 
       - name: Check authentication variables
         run: |
-          test -n "$DATABRICKS_HOST"
-          test -n "$DATABRICKS_CLIENT_ID"
-          test -n "$DATABRICKS_CLIENT_SECRET"
+          test -n "$DATABRICKS_HOST" || (echo "DATABRICKS_HOST is missing" && exit 1)
+          test -n "$DATABRICKS_CLIENT_ID" || (echo "DATABRICKS_CLIENT_ID is missing" && exit 1)
+          test -n "$DATABRICKS_CLIENT_SECRET" || (echo "DATABRICKS_CLIENT_SECRET is missing" && exit 1)
           echo "Authentication variables are configured."
 
       - name: Request limited OAuth token
@@ -45,8 +45,14 @@ jobs:
 
           echo "::add-mask::$TOKEN"
           echo "DATABRICKS_TOKEN=$TOKEN" >> "$GITHUB_ENV"
-
-          echo "Limited OAuth token successfully generated."
+          echo "Limited OAuth token generated successfully."
 
       - name: Test Databricks authentication
-        run: databricks current-user me
+        run: |
+          unset DATABRICKS_CLIENT_ID
+          unset DATABRICKS_CLIENT_SECRET
+          unset DATABRICKS_AUTH_TYPE
+
+          test -n "$DATABRICKS_TOKEN" || (echo "DATABRICKS_TOKEN is missing" && exit 1)
+
+          databricks current-user me
