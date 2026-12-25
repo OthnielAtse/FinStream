@@ -1,0 +1,29 @@
+resources:
+  jobs:
+    finstream_pipelines_job:
+      name: finstream_pipelines_job
+
+      tasks:
+        - task_key: customers_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.pipeline_finstream_customers_ingestion.id}
+
+        - task_key: transaction_pipeline
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.finstream_transactions_pipeline.id}
+
+      queue:
+        enabled: true
+
+      performance_target: PERFORMANCE_OPTIMIZED
+
+      parent_path: /Workspace/Users/${workspace.current_user.userName}
+
+      continuous:
+        pause_status: PAUSED
+        task_retry_mode: ON_FAILURE
+
+      permissions:
+        # FinStream service principal
+        - service_principal_name: ${var.service_principal_id}
+          level: CAN_MANAGE

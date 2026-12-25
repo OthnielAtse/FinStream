@@ -5,9 +5,11 @@ from databricks.sdk.runtime import dbutils, spark
 from pyspark import pipelines as dp
 from pyspark.sql.dataframe import DataFrame
 
+CATALOG = spark.conf.get("finstream.catalog")
+
 
 @dp.table(
-    name="finstream_dev.bronze.transactions_streaming",
+    name=f"{CATALOG}.bronze.transactions_streaming",
     comment="Transaction raw stream data ingested to broze layer from kafka",
 )
 def transactions_bronze() -> DataFrame:
