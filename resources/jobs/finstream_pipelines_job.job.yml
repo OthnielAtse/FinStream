@@ -20,7 +20,7 @@ resources:
       parent_path: /Workspace/Users/${workspace.current_user.userName}
 
       continuous:
-        pause_status: PAUSED
+        pause_status: ${var.pause_status}
         task_retry_mode: ON_FAILURE
 
       permissions:
