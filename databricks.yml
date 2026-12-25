@@ -11,6 +11,8 @@ variables:
     description: The catalog to use
   service_principal_id:
     description: Service principal for the target environment
+  pause_status:
+    description: Pause status for the target environment
 
 
 targets:
@@ -25,6 +27,7 @@ targets:
     variables:
       catalog: finstream_dev
       service_principal_id: fb8b0b4b-0a35-4c9d-9f5e-ebe095ffd055
+      pause_status: PAUSED
 
     run_as:
       service_principal_name: fb8b0b4b-0a35-4c9d-9f5e-ebe095ffd055
@@ -40,6 +43,8 @@ targets:
     variables:
       catalog: finstream_prod
       service_principal_id: 46f8267e-14fd-499f-bbce-fbc934efcc45
+      pause_status: UNPAUSED
+      
 
     run_as:
       service_principal_name: 46f8267e-14fd-499f-bbce-fbc934efcc45
