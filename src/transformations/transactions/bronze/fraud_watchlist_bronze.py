@@ -3,9 +3,11 @@ from databricks.sdk.runtime import spark
 from pyspark import pipelines as dp
 from pyspark.sql.dataframe import DataFrame
 
+CATALOG = spark.conf.get("finstream.catalog")
+
 
 @dp.table(
-    name="finstream_dev.bronze.fraud_watchlist_streaming",
+    name=f"{CATALOG}.bronze.fraud_watchlist_streaming",
     comment="Fraud Watchlist raw stream data ingested to bronze layer",
 )
 def fraud_Watchlist_bronze() -> DataFrame:
@@ -14,7 +16,7 @@ def fraud_Watchlist_bronze() -> DataFrame:
         spark.readStream.format("cloudFiles")
         .option("cloudFiles.format", "json")
         .option("cloudFiles.inferColumnTypes", "true")
-        .load("/Volumes/finstream_dev/source/fraud_watchlist")
+        .load(f"/Volumes/{CATALOG}/source/fraud_watchlist")
     )
 
     parsed_streaming_df = streaming_df.select(

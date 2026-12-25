@@ -3,8 +3,9 @@ name: Python CI
 on:
   push:
     branches:
-      - feature1
+      - "feature/**"
       - dev
+      - main
 
   pull_request:
     branches:
@@ -14,40 +15,135 @@ on:
 permissions:
   contents: read
 
-jobs:
+concurrency:
+  group: python-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
   test:
     name: Python Tests and Code Quality
-
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
-
-      # 1. Récupération du code
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # 2. Installation de Python
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
           cache: pip
+          cache-dependency-path: requirements.txt
 
-      # 3. Installation des dépendances
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          python -m pip install -r requirements.txt
 
-      # 4. Vérification de la qualité du code
       - name: Lint with Ruff
         run: ruff check .
 
-      # 5. Vérification du formatage
       - name: Check formatting
         run: ruff format --check .
 
-      # 6. Exécution des tests unitaires
       - name: Run unit tests
         run: pytest tests/ -v
+
+  validate-bundle:
+    name: Validate Databricks Asset Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Generate scoped OAuth token
+        env:
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_DEV_CLIENT_SECRET }}
+        run: |
+          TOKEN_RESPONSE=$(curl --request POST \
+            --url "$DATABRICKS_HOST/oidc/v1/token" \
+            --user "$DATABRICKS_CLIENT_ID:$DATABRICKS_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=access-management identity jobs pipelines workspace" \
+            --fail-with-body \
+            --silent \
+            --show-error)
+
+          ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -er '.access_token')
+
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "DATABRICKS_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
+
+      - name: Verify Databricks identity
+        run: databricks current-user me
+
+      - name: Validate DEV Bundle
+        run: databricks bundle validate -t dev
+
+
+  deploy-dev:
+    name: Deploy FinStream to DEV
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - validate-bundle
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+
+    timeout-minutes: 20
+
+    concurrency:
+      group: databricks-deploy-dev
+      cancel-in-progress: false
+
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Check authentication configuration
+        run: |
+          test -n "$DATABRICKS_HOST" || (echo "DATABRICKS_HOST is missing" && exit 1)
+
+      - name: Generate scoped OAuth token
+        env:
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_DEV_CLIENT_SECRET }}
+        run: |
+          TOKEN_RESPONSE=$(curl --request POST \
+            --url "$DATABRICKS_HOST/oidc/v1/token" \
+            --user "$DATABRICKS_CLIENT_ID:$DATABRICKS_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=access-management identity jobs pipelines workspace" \
+            --fail-with-body \
+            --silent \
+            --show-error)
+
+          ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -er '.access_token')
+
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "DATABRICKS_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
+
+      - name: Verify Databricks identity
+        run: databricks current-user me
+
+      - name: Validate DEV Bundle
+        run: databricks bundle validate -t dev
+
+      - name: Deploy DEV Bundle
+        run: databricks bundle deploy -t dev

@@ -3,15 +3,17 @@ from databricks.sdk.runtime import spark
 from pyspark import pipelines as dp
 from pyspark.sql.dataframe import DataFrame
 
+CATALOG = spark.conf.get("finstream.catalog")
+
 
 @dp.table(
-    name="finstream_dev.silver.customers",
+    name=f"{CATALOG}.silver.customers",
     comment="Customers data processe to silver layer from bronze",
 )
 @dp.expect_or_drop("valid_customer_id", "customer_id IS NOT NULL")
 def customers_silver() -> DataFrame:
 
-    bronze_customers_df = spark.readStream.table("finstream_dev.bronze.customers")
+    bronze_customers_df = spark.readStream.table(f"{CATALOG}.bronze.customers")
 
     transformed_streaming_df = bronze_customers_df.select(
         F.col("customer_id"),

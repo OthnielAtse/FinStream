@@ -67,6 +67,7 @@ Desktop.ini
 
 # Databricks and local configuration
 .databricks/
+src/transformations/notebooks/setups/
 *.pem
 *.key
 

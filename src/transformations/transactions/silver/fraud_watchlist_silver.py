@@ -3,9 +3,11 @@ from databricks.sdk.runtime import spark
 from pyspark import pipelines as dp
 from pyspark.sql.dataframe import DataFrame
 
+CATALOG = spark.conf.get("finstream.catalog")
+
 
 @dp.table(
-    name="finstream_dev.silver.fraud_watchlist_streaming",
+    name=f"{CATALOG}.silver.fraud_watchlist_streaming",
     comment="Transaction data processe to silver layer from bronze",
 )
 @dp.expect_or_drop("valid_watchlist_id", "watchlist_id IS NOT NULL")
@@ -13,7 +15,7 @@ from pyspark.sql.dataframe import DataFrame
 def fraud_watchlist_silver() -> DataFrame:
 
     bronze_streaming_df = spark.readStream.table(
-        "finstream_dev.bronze.fraud_watchlist_streaming"
+        f"{CATALOG}.bronze.fraud_watchlist_streaming"
     )
 
     transformed_streaming_df = bronze_streaming_df.select(

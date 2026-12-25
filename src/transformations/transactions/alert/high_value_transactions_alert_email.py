@@ -130,4 +130,6 @@ def send_high_value_alert_emails(df, batch_id):
 @dp.append_flow(target="email_notifier_sink")
 def high_value_alert_stream():
     """Streaming flow that reads high-value transaction alerts."""
-    return spark.readStream.table("finstream_dev.gold.high_value_transactions_alert")
+
+    CATALOG = spark.conf.get("finstream.catalog")
+    return spark.readStream.table(f"{CATALOG}.gold.high_value_transactions_alert")
