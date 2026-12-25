@@ -36,6 +36,21 @@ def test_load_settings_uses_defaults(required_environment, tmp_path):
     assert settings.base_dir == tmp_path
 
 
+def test_load_settings_reads_repository_root_dotenv_by_default(
+    required_environment, monkeypatch
+):
+    loaded_paths = []
+    monkeypatch.setattr(
+        config,
+        "load_dotenv",
+        lambda path, override: loaded_paths.append((path, override)),
+    )
+
+    load_settings()
+
+    assert loaded_paths == [(Path(__file__).resolve().parents[1] / ".env", False)]
+
+
 def test_load_settings_reads_environment_overrides(
     required_environment, monkeypatch, tmp_path
 ):

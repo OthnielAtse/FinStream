@@ -1,0 +1,33 @@
+resources:
+  pipelines:
+    pipeline_finstream_customers_ingestion:
+      name: finstream_customers_ingestion
+
+      catalog: ${var.catalog}
+      schema: bronze
+
+      ingestion_definition:
+        connection_name: finstream_postgres_neon_connection
+        source_type: POSTGRESQL
+
+        objects:
+          - table:
+              source_catalog: neondb
+              source_schema: public
+              source_table: customers
+
+              destination_catalog: ${var.catalog}
+              destination_schema: bronze
+
+              table_configuration:
+                primary_keys:
+                  - customer_id
+
+                query_based_connector_config:
+                  cursor_columns:
+                    - update_timestamp
+
+      channel: PREVIEW
+
+      run_as:
+        service_principal_name: ${var.service_principal_id}

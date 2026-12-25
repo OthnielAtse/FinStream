@@ -11,9 +11,11 @@ from pyspark.sql.types import (
     TimestampType,
 )
 
+CATALOG = spark.conf.get("finstream.catalog")
+
 
 @dp.table(
-    name="finstream_dev.silver.transactions_streaming",
+    name=f"{CATALOG}.silver.transactions_streaming",
     comment="Transaction data processe to silver layer from bronze",
 )
 @dp.expect_or_drop("valid_transaction_id", "transaction_id IS NOT NULL")
@@ -24,7 +26,7 @@ from pyspark.sql.types import (
 def transactions_silver() -> DataFrame:
 
     bronze_streaming_df = spark.readStream.table(
-        "finstream_dev.bronze.transactions_streaming"
+        f"{CATALOG}.bronze.transactions_streaming"
     )
 
     schema = StructType(

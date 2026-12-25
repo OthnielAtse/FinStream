@@ -41,7 +41,8 @@ pip install -r requirements.txt
 
 ## Environment Configuration
 
-Create a `.env` file from the example:
+Create a repository-root `.env` file from `.env.example`. The producer loads this
+file when run from the repository, including when launched by its script path:
 
 ```bash
 copy .env.example .env

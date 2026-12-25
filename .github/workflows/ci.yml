@@ -65,5 +65,46 @@ jobs:
         run: databricks bundle validate -t dev
         env:
           DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
-          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_DEV_CLIENT_SECRET }}
+
+
+  deploy-dev:
+    name: Deploy FinStream to DEV
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - validate-bundle
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    timeout-minutes: 20
+
+    concurrency:
+      group: databricks-deploy-dev
+      cancel-in-progress: false
+
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_DEV_CLIENT_SECRET }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
+
+      - name: Check authentication configuration
+        run: |
+          test -n "$DATABRICKS_HOST" || (echo "DATABRICKS_HOST is missing" && exit 1)
+          test -n "$DATABRICKS_CLIENT_ID" || (echo "DEV Client ID is missing" && exit 1)
+          test -n "$DATABRICKS_CLIENT_SECRET" || (echo "DEV Client Secret is missing" && exit 1)
+
+      - name: Verify Databricks identity
+        run: databricks current-user me
+
+      - name: Validate DEV Bundle
+        run: databricks bundle validate -t dev
+
+      - name: Deploy DEV Bundle
+        run: databricks bundle deploy -t dev

@@ -1,0 +1,32 @@
+resources:
+  jobs:
+    finstream_data_generator_job:
+      name: finstream_data_generator_job
+
+      tasks:
+        - task_key: fraud_watchlist_generator
+          notebook_task:
+            notebook_path: ../../src/transformations/notebooks/workflows/fraud_watchlist_data_generator.py
+            source: WORKSPACE
+            base_parameters:
+              catalog: "{{job.parameters.catalog}}"
+
+      queue:
+        enabled: true
+
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+
+      performance_target: PERFORMANCE_OPTIMIZED
+
+      parent_path: /Workspace/Users/${workspace.current_user.userName}
+
+      continuous:
+        pause_status: PAUSED
+        task_retry_mode: ON_FAILURE
+
+      permissions:
+        # FinStream service principal
+        - service_principal_name: ${var.service_principal_id}
+          level: CAN_MANAGE

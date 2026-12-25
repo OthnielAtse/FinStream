@@ -3,17 +3,19 @@ from databricks.sdk.runtime import spark
 from pyspark import pipelines as dp
 from pyspark.sql.dataframe import DataFrame
 
+CATALOG = spark.conf.get("finstream.catalog")
+
 
 @dp.table(
-    name="finstream_dev.gold.high_value_transactions_alert",
+    name=f"{CATALOG}.gold.high_value_transactions_alert",
     comment="Alert details where transaction has been performed with value higher than what is configured by customer",
 )
 def high_value_transactions_alert() -> DataFrame:
 
     silver_transaction_df = spark.readStream.table(
-        "finstream_dev.silver.transactions_streaming"
+        f"{CATALOG}.silver.transactions_streaming"
     )
-    silver_customers_df = spark.read.table("finstream_dev.silver.customers")
+    silver_customers_df = spark.read.table(f"{CATALOG}.silver.customers")
 
     joined_df = (
         silver_transaction_df.join(

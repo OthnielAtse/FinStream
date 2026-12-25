@@ -3,20 +3,20 @@ from databricks.sdk.runtime import spark
 from pyspark import pipelines as dp
 from pyspark.sql.dataframe import DataFrame
 
+CATALOG = spark.conf.get("finstream.catalog")
+
 
 @dp.table(
-    name="finstream_dev.gold.fraud_watchlist_alert",
+    name=f"{CATALOG}.gold.fraud_watchlist_alert",
     comment="Alert details where transaction has been performed with blocked card",
 )
 def fraud_watchlist_alert() -> DataFrame:
 
-    transactions_df = spark.readStream.table(
-        "finstream_dev.silver.transactions_streaming"
-    )
+    transactions_df = spark.readStream.table(f"{CATALOG}.silver.transactions_streaming")
     fraud_watchlist_df = spark.readStream.table(
-        "finstream_dev.silver.fraud_watchlist_streaming"
+        f"{CATALOG}.silver.fraud_watchlist_streaming"
     )
-    customers_df = spark.read.table("finstream_dev.silver.customers")
+    customers_df = spark.read.table(f"{CATALOG}.silver.customers")
 
     transactions_with_watermark = transactions_df.withWatermark(
         "transaction_timestamp", "5 minutes"

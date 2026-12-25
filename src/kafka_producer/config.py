@@ -24,7 +24,8 @@ class Settings:
 def load_settings(base_dir: Path | str | None = None) -> Settings:
     """Load application settings from the environment and `.env` file."""
     root = Path(base_dir) if base_dir else Path(__file__).resolve().parent
-    env_path = root / ".env"
+    env_root = Path(base_dir) if base_dir else root.parents[1]
+    env_path = env_root / ".env"
     load_dotenv(env_path, override=False)
 
     settings = Settings(
