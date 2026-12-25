@@ -11,6 +11,8 @@ variables:
     description: The catalog to use
   service_principal_id:
     description: Service principal for the target environment
+  pause_status:
+    description: Pause status for the target environment
 
 
 targets:
