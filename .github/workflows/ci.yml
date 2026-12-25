@@ -54,6 +54,10 @@ jobs:
     name: Validate Databricks Asset Bundle
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -61,13 +65,30 @@ jobs:
       - name: Setup Databricks CLI
         uses: databricks/setup-cli@main
 
-      - name: Validate DEV Bundle
-        run: databricks bundle validate -t dev
+      - name: Generate scoped OAuth token
         env:
-          DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
           DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_CLIENT_ID }}
           DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_DEV_CLIENT_SECRET }}
-          DATABRICKS_AUTH_TYPE: oauth-m2m
+        run: |
+          TOKEN_RESPONSE=$(curl --request POST \
+            --url "$DATABRICKS_HOST/oidc/v1/token" \
+            --user "$DATABRICKS_CLIENT_ID:$DATABRICKS_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=access-management identity jobs pipelines workspace" \
+            --fail-with-body \
+            --silent \
+            --show-error)
+
+          ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -er '.access_token')
+
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "DATABRICKS_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
+
+      - name: Verify Databricks identity
+        run: databricks current-user me
+
+      - name: Validate DEV Bundle
+        run: databricks bundle validate -t dev
 
 
   deploy-dev:
@@ -76,7 +97,9 @@ jobs:
     needs:
       - test
       - validate-bundle
+
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+
     timeout-minutes: 20
 
     concurrency:
@@ -85,9 +108,6 @@ jobs:
 
     env:
       DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_CLIENT_ID }}
-      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_DEV_CLIENT_SECRET }}
-      DATABRICKS_AUTH_TYPE: oauth-m2m
 
     steps:
       - name: Checkout repository
@@ -99,8 +119,25 @@ jobs:
       - name: Check authentication configuration
         run: |
           test -n "$DATABRICKS_HOST" || (echo "DATABRICKS_HOST is missing" && exit 1)
-          test -n "$DATABRICKS_CLIENT_ID" || (echo "DEV Client ID is missing" && exit 1)
-          test -n "$DATABRICKS_CLIENT_SECRET" || (echo "DEV Client Secret is missing" && exit 1)
+
+      - name: Generate scoped OAuth token
+        env:
+          DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_DEV_CLIENT_ID }}
+          DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_DEV_CLIENT_SECRET }}
+        run: |
+          TOKEN_RESPONSE=$(curl --request POST \
+            --url "$DATABRICKS_HOST/oidc/v1/token" \
+            --user "$DATABRICKS_CLIENT_ID:$DATABRICKS_CLIENT_SECRET" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "scope=access-management identity jobs pipelines workspace" \
+            --fail-with-body \
+            --silent \
+            --show-error)
+
+          ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -er '.access_token')
+
+          echo "::add-mask::$ACCESS_TOKEN"
+          echo "DATABRICKS_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
 
       - name: Verify Databricks identity
         run: databricks current-user me
