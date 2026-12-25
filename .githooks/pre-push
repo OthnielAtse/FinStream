@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+REMOTE_NAME="$1"
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+
+echo ""
+echo "========== PRE-PUSH VALIDATION =========="
+
+while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
+
+    # Ignore non-branch references
+    [[ "$REMOTE_REF" == refs/heads/* ]] || continue
+
+    # Ignore branch deletion
+    [[ "$LOCAL_SHA" != "$ZERO_SHA" ]] || continue
+
+    # New remote branch: nothing to compare
+    [[ "$REMOTE_SHA" != "$ZERO_SHA" ]] || continue
+
+    REMOTE_BRANCH="${REMOTE_REF#refs/heads/}"
+    TRACKING_REF="refs/remotes/$REMOTE_NAME/$REMOTE_BRANCH"
+
+    echo "Checking $REMOTE_BRANCH..."
+
+    # Fetch latest remote branch
+    git fetch --quiet "$REMOTE_NAME" \
+        "+$REMOTE_REF:$TRACKING_REF" \
+        || {
+            echo "ERROR: Unable to fetch remote branch."
+            exit 1
+        }
+
+    # Check whether remote history is integrated locally
+    if ! git merge-base --is-ancestor "$TRACKING_REF" "$LOCAL_SHA"; then
+
+        echo ""
+        echo "ERROR: Remote branch has diverged or advanced."
+        echo "Push blocked."
+
+        echo ""
+        echo "Synchronize your branch with:"
+        echo "git pull --rebase $REMOTE_NAME $REMOTE_BRANCH"
+
+        exit 1
+    fi
+
+done
+
+echo ""
+echo "PASS: Remote synchronization verified."
+echo "Push allowed."
