@@ -82,6 +82,7 @@ datasets/
 outputs/
 artifacts/
 *.csv
+!data/source/customers_test.csv
 *.json
 *.parquet
 *.delta/
