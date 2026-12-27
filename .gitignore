@@ -78,7 +78,6 @@ kafka_producer/data/
 *.p12
 
 # Local data and generated artifacts
-data/
 datasets/
 outputs/
 artifacts/
