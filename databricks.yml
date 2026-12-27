@@ -43,7 +43,7 @@ targets:
     variables:
       catalog: finstream_prod
       service_principal_id: 46f8267e-14fd-499f-bbce-fbc934efcc45
-      pause_status: UNPAUSED
+      pause_status: PAUSED
       
 
     run_as:
