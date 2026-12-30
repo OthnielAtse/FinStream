@@ -13,23 +13,31 @@ CATALOG = spark.conf.get("finstream.catalog")
 def fraud_watchlist_alert() -> DataFrame:
 
     transactions_df = spark.readStream.table(f"{CATALOG}.silver.transactions_streaming")
-    fraud_watchlist_df = spark.readStream.table(
-        f"{CATALOG}.silver.fraud_watchlist_streaming"
-    )
+    fraud_watchlist_state_df = spark.read.table(f"{CATALOG}.gold.watchlist_state")
     customers_df = spark.read.table(f"{CATALOG}.silver.customers")
 
     transactions_with_watermark = transactions_df.withWatermark(
-        "transaction_timestamp", "5 minutes"
-    )
-    fraud_watchlist_with_watermark = fraud_watchlist_df.withWatermark(
-        "effective_from", "5 minutes"
+        "transaction_timestamp", "15 minutes"
     )
 
     joined_df = (
         transactions_with_watermark.join(
-            fraud_watchlist_with_watermark,
-            transactions_with_watermark.card_number
-            == fraud_watchlist_with_watermark.entity_id,
+            fraud_watchlist_state_df,
+            (
+                transactions_with_watermark.card_number
+                == fraud_watchlist_state_df.entity_id
+            )
+            & (
+                transactions_with_watermark.transaction_timestamp
+                >= fraud_watchlist_state_df.__START_AT
+            )
+            & (
+                (
+                    transactions_with_watermark.transaction_timestamp
+                    < fraud_watchlist_state_df.__END_AT
+                )
+                | (fraud_watchlist_state_df.__END_AT.isNull())
+            ),
             "inner",
         )
         .join(customers_df, "customer_id", "left")
@@ -65,18 +73,15 @@ def fraud_watchlist_alert() -> DataFrame:
             transactions_with_watermark.transaction_timestamp,
             transactions_with_watermark.status.alias("transaction_status"),
             # watchlist
-            fraud_watchlist_with_watermark.watchlist_id,
-            fraud_watchlist_with_watermark.watch_type,
-            fraud_watchlist_with_watermark.risk_level,
-            fraud_watchlist_with_watermark.action,
-            fraud_watchlist_with_watermark.reason_description,
-            fraud_watchlist_with_watermark.reported_by,
-            fraud_watchlist_with_watermark.reported_source,
-            fraud_watchlist_with_watermark.city.alias("watchlist_city"),
-            fraud_watchlist_with_watermark.country.alias("watchlist_country"),
-            fraud_watchlist_with_watermark.effective_from.alias(
-                "watchlist_effective_from"
-            ),
+            fraud_watchlist_state_df.watchlist_id,
+            fraud_watchlist_state_df.watch_type,
+            fraud_watchlist_state_df.risk_level,
+            fraud_watchlist_state_df.reason_description,
+            fraud_watchlist_state_df.reported_by,
+            fraud_watchlist_state_df.reported_source,
+            fraud_watchlist_state_df.city.alias("watchlist_city"),
+            fraud_watchlist_state_df.country.alias("watchlist_country"),
+            fraud_watchlist_state_df.effective_from.alias("watchlist_effective_from"),
         )
     )
 

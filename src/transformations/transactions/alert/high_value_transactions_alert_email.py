@@ -1,63 +1,235 @@
 import smtplib
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+import ssl
+from email.message import EmailMessage
 
 from databricks.sdk.runtime import dbutils, spark
 from pyspark import pipelines as dp
 
 
 def send_email(to_email, subject, body, from_email, app_password):
-    """Sends an email using Gmail SMTP server."""
-    msg = MIMEMultipart()
+    msg = EmailMessage()
     msg["From"] = from_email
     msg["To"] = to_email
     msg["Subject"] = subject
-    msg.attach(MIMEText(body, "html"))
 
-    with smtplib.SMTP("smtp.gmail.com", 587) as server:
-        server.starttls()
-        server.login(from_email, app_password)
-        server.send_message(msg)
+    # Version texte de secours
+    msg.set_content(
+        "This email contains an HTML notification. "
+        "Please use an HTML-compatible email client."
+    )
+
+    # Version HTML
+    msg.add_alternative(body, subtype="html")
+
+    context = ssl.create_default_context()
+
+    try:
+        print("SMTP SSL: Connecting...")
+
+        with smtplib.SMTP_SSL(
+            "smtp.gmail.com", 465, timeout=30, context=context
+        ) as server:
+            print("SMTP SSL: Connected")
+            server.login(from_email, app_password)
+            print("SMTP SSL: Authentication successful")
+
+            server.send_message(msg)
+            print("SMTP SSL: Email sent successfully")
+
+    except Exception as e:
+        print(f"SMTP ERROR: {type(e).__name__}: {e}")
+        raise
 
 
 def create_alert_email_body(alert_data):
-    """Creates the HTML email body for a high-value transaction alert."""
-    return f"""\
-            <html>
-            <body style="font-family: Arial, sans-serif;">
-                <h2 style="color: #d9534f;">⚠️ High Value Transaction Alert</h2>
+    import html
 
-                <p>Dear {alert_data["customer_name"]},</p>
-                <p>We detected a transaction that exceeded your configured limit:</p>
+    """Creates a customer-friendly HTML email for a high-value transaction alert."""
 
-                <div style="background-color: #f8f9fa; padding: 15px; border-left: 4px solid #d9534f; margin: 20px 0;">
-                <h3 style="margin-top: 0;">Transaction Details</h3>
-                <ul style="list-style-type: none; padding-left: 0;">
-                    <li><strong>Transaction ID:</strong> {alert_data["transaction_id"]}</li>
-                    <li><strong>Amount:</strong> {alert_data["currency"]} {alert_data["transaction_amount"]:,.2f}</li>
-                    <li><strong>Your Limit:</strong> {alert_data["currency"]} {alert_data["transaction_limit"]:,.2f}</li>
-                    <li><strong>Merchant:</strong> {alert_data["merchant_name"]} ({alert_data["merchant_category"]})</li>
-                    <li><strong>Location:</strong> {alert_data["city"]}, {alert_data["country"]}</li>
-                    <li><strong>Date/Time:</strong> {alert_data["transaction_timestamp"]}</li>
-                </ul>
+    customer_name = html.escape(str(alert_data["customer_name"]))
+    transaction_id = html.escape(str(alert_data["transaction_id"]))
+    currency = html.escape(str(alert_data["currency"]))
+    merchant = html.escape(str(alert_data["merchant_name"]))
+    merchant_category = html.escape(str(alert_data["merchant_category"]))
+
+    location = html.escape(f"{alert_data['city']}, {alert_data['country']}")
+
+    transaction_timestamp = html.escape(str(alert_data["transaction_timestamp"]))
+
+    alert_id = html.escape(str(alert_data["alert_id"]))
+
+    amount = f"{float(alert_data['transaction_amount']):,.2f}"
+    transaction_limit = f"{float(alert_data['transaction_limit']):,.2f}"
+
+    return f"""
+    <html>
+    <body style="
+        margin: 0;
+        padding: 20px;
+        background-color: #f4f6f9;
+        font-family: Arial, sans-serif;
+        color: #333333;
+    ">
+
+        <div style="
+            max-width: 600px;
+            margin: auto;
+            background-color: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #e5e7eb;
+        ">
+
+            <!-- Header -->
+            <div style="
+                background-color: #dc3545;
+                padding: 25px;
+                text-align: center;
+                color: white;
+            ">
+                <h2 style="margin: 0;">
+                    ⚠️ High Value Transaction Alert
+                </h2>
+            </div>
+
+            <!-- Main content -->
+            <div style="padding: 25px;">
+
+                <p>Dear {customer_name},</p>
+
+                <p>
+                    We detected a transaction that exceeded
+                    your configured transaction limit.
+                    Please review the details below.
+                </p>
+
+                <!-- Alert level -->
+                <div style="
+                    background-color: #fff3cd;
+                    padding: 15px;
+                    border-left: 4px solid #dc3545;
+                    margin: 20px 0;
+                ">
+                    <strong>Alert type:</strong> High Value Transaction<br>
+                    <strong>Alert status:</strong>
+                    <span style="
+                        color: #dc3545;
+                        font-weight: bold;
+                    ">Transaction limit exceeded</span>
                 </div>
 
-                <p><strong>Action Required:</strong></p>
-                <ul>
-                <li>If you authorized this transaction, no action is needed.</li>
-                <li>If you did NOT authorize this, contact our fraud department immediately.</li>
-                </ul>
+                <!-- Transaction details -->
+                <h3 style="color: #343a40;">
+                    Transaction Details
+                </h3>
 
-                <p>For your security, we're monitoring your account closely.</p>
+                <table style="
+                    width: 100%;
+                    border-collapse: collapse;
+                ">
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            Transaction ID
+                        </td>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            <strong>{transaction_id}</strong>
+                        </td>
+                    </tr>
 
-                <hr style="margin: 20px 0; border: none; border-top: 1px solid #ddd;">
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            Transaction Amount
+                        </td>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            <strong>{currency} {amount}</strong>
+                        </td>
+                    </tr>
 
-                <p style="font-size: 12px; color: #6c757d;">
-                Alert ID: {alert_data["alert_id"]}<br>
-                This is an automated message from FinStream Transaction Monitoring System.
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            Your Transaction Limit
+                        </td>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            <strong>{currency} {transaction_limit}</strong>
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            Merchant
+                        </td>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            {merchant} ({merchant_category})
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            Location
+                        </td>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            {location}
+                        </td>
+                    </tr>
+
+                    <tr>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            Date
+                        </td>
+                        <td style="padding: 10px; border-bottom: 1px solid #eee;">
+                            {transaction_timestamp}
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- Customer action -->
+                <div style="
+                    background-color: #f8d7da;
+                    padding: 20px;
+                    margin-top: 25px;
+                    border-radius: 5px;
+                ">
+                    <h3 style="color: #721c24; margin-top: 0;">
+                        What should you do?
+                    </h3>
+
+                    <p>
+                        <strong>If you recognize this transaction:</strong>
+                        No further action may be necessary.
+                    </p>
+
+                    <p>
+                        <strong>If you do not recognize this transaction:</strong>
+                        Contact your bank's fraud prevention team immediately
+                        using its official contact details.
+                    </p>
+                </div>
+
+                <p style="margin-top: 25px;">
+                    Your account security is important to us.
+                    Please contact your bank if you have any concerns.
                 </p>
-            </body>
-            </html>
+
+            </div>
+
+            <!-- Footer -->
+            <div style="
+                background-color: #f8f9fa;
+                padding: 15px;
+                text-align: center;
+                font-size: 12px;
+                color: #6c757d;
+            ">
+                Alert ID: {alert_id}<br>
+                This is an automated security notification from FinStream.
+                <br>
+                Please do not share your card details or security codes.
+            </div>
+
+        </div>
+
+    </body>
+    </html>
     """
 
 

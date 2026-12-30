@@ -6,7 +6,7 @@ resources:
       tasks:
         - task_key: customers_pipeline
           pipeline_task:
-            pipeline_id: ${resources.pipelines.pipeline_finstream_customers_ingestion.id}
+            pipeline_id: ${resources.pipelines.finstream_customers_pipeline.id}
 
         - task_key: transaction_pipeline
           pipeline_task:

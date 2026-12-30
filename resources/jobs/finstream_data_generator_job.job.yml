@@ -5,12 +5,19 @@ resources:
 
       tasks:
         - task_key: fraud_watchlist_generator
+          environment_key: serverless_env
           notebook_task:
             notebook_path: ../../src/transformations/notebooks/workflows/fraud_watchlist_data_generator.py
             source: WORKSPACE
             base_parameters:
               catalog: "{{job.parameters.catalog}}"
 
+      environments:
+        - environment_key: serverless_env
+          spec:
+            environment_version: "6"
+            dependencies:
+              - /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}/artifacts/.internal/finstream_watchlist_generator-0.1.0-py3-none-any.whl
       queue:
         enabled: true
 

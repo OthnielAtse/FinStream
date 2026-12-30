@@ -3,6 +3,12 @@ bundle:
   name: finstream
   uuid: d2525818-c3b9-4718-95fc-72f6f0d8717f
 
+artifacts:
+  default:
+    type: whl
+    build: python -m build --wheel
+    path: .
+
 include:
   - resources/**/*.yml
 

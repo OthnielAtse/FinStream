@@ -16,6 +16,7 @@ def fraud_Watchlist_bronze() -> DataFrame:
         spark.readStream.format("cloudFiles")
         .option("cloudFiles.format", "json")
         .option("cloudFiles.inferColumnTypes", "true")
+        .option("multiline", "true")
         .load(f"/Volumes/{CATALOG}/source/fraud_watchlist")
     )
 
