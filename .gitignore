@@ -78,11 +78,11 @@ kafka_producer/data/
 *.p12
 
 # Local data and generated artifacts
+data/
 datasets/
 outputs/
 artifacts/
 *.csv
-!data/source/customers_test.csv
 *.json
 *.parquet
 *.delta/

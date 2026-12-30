@@ -3,12 +3,6 @@ bundle:
   name: finstream
   uuid: d2525818-c3b9-4718-95fc-72f6f0d8717f
 
-artifacts:
-  default:
-    type: whl
-    build: python -m build --wheel
-    path: .
-
 include:
   - resources/**/*.yml
 
@@ -49,7 +43,7 @@ targets:
     variables:
       catalog: finstream_prod
       service_principal_id: 46f8267e-14fd-499f-bbce-fbc934efcc45
-      pause_status: PAUSED
+      pause_status: UNPAUSED
       
 
     run_as:
