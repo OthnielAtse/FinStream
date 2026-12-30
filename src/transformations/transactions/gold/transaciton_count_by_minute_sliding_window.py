@@ -12,7 +12,7 @@ CATALOG = spark.conf.get("finstream.catalog")
 )
 def transaciton_count_by_minute() -> DataFrame:
 
-    transactions = spark.readStream.table(f"{CATALOG}.silver.transactions")
+    transactions = spark.readStream.table(f"{CATALOG}.silver.transactions_streaming")
 
     transactions_with_watermark = transactions.withWatermark(
         "transaction_timestamp", "5 minutes"

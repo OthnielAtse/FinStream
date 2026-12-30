@@ -1,31 +1,44 @@
 import smtplib
 import ssl
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+from email.message import EmailMessage
 
 from databricks.sdk.runtime import dbutils, spark
 from pyspark import pipelines as dp
 
 
 def send_email(to_email, subject, body, from_email, app_password):
-    """Sends an email using Gmail SMTP server."""
-
-    msg = MIMEMultipart()
+    msg = EmailMessage()
     msg["From"] = from_email
     msg["To"] = to_email
     msg["Subject"] = subject
 
-    msg.attach(MIMEText(body, "html"))
+    # Version texte de secours
+    msg.set_content(
+        "This email contains an HTML notification. "
+        "Please use an HTML-compatible email client."
+    )
+
+    # Version HTML
+    msg.add_alternative(body, subtype="html")
 
     context = ssl.create_default_context()
 
-    with smtplib.SMTP("smtp.gmail.com", 587, timeout=30) as server:
-        server.ehlo()
-        server.starttls(context=context)
-        server.ehlo()
+    try:
+        print("SMTP SSL: Connecting...")
 
-        server.login(from_email, app_password)
-        server.send_message(msg)
+        with smtplib.SMTP_SSL(
+            "smtp.gmail.com", 465, timeout=30, context=context
+        ) as server:
+            print("SMTP SSL: Connected")
+            server.login(from_email, app_password)
+            print("SMTP SSL: Authentication successful")
+
+            server.send_message(msg)
+            print("SMTP SSL: Email sent successfully")
+
+    except Exception as e:
+        print(f"SMTP ERROR: {type(e).__name__}: {e}")
+        raise
 
 
 def create_fraud_alert_email_body(alert_data):
@@ -249,7 +262,7 @@ def send_fraud_alert_emails(df, batch_id):
         try:
             # Mask card number (show only last 4 digits)
             card_number_masked = (
-                str(row.card_number)[-4:] if row.card_number else "****"
+                str(row.card_number_masked)[-4:] if row.card_number_masked else "****"
             )
 
             alert_data = {

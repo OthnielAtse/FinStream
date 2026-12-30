@@ -6,3 +6,18 @@ select = ["E4", "E7", "E9", "F", "I", "BLE001", "S112"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/transformations/notebooks/**/*.py" = ["F821"]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finstream-watchlist-generator"
+version = "0.1.0"
+description = "Fraud watchlist event generator for FinStream"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["transformations.watchlist_generator*"]
+namespaces = true
