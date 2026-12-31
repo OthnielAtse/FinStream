@@ -1,44 +1,14 @@
 import smtplib
-import ssl
-from email.message import EmailMessage
 
 from databricks.sdk.runtime import dbutils, spark
 from pyspark import pipelines as dp
 
-
-def send_email(to_email, subject, body, from_email, app_password):
-    msg = EmailMessage()
-    msg["From"] = from_email
-    msg["To"] = to_email
-    msg["Subject"] = subject
-
-    # Version texte de secours
-    msg.set_content(
-        "This email contains an HTML notification. "
-        "Please use an HTML-compatible email client."
-    )
-
-    # Version HTML
-    msg.add_alternative(body, subtype="html")
-
-    context = ssl.create_default_context()
-
-    try:
-        print("SMTP SSL: Connecting...")
-
-        with smtplib.SMTP_SSL(
-            "smtp.gmail.com", 465, timeout=30, context=context
-        ) as server:
-            print("SMTP SSL: Connected")
-            server.login(from_email, app_password)
-            print("SMTP SSL: Authentication successful")
-
-            server.send_message(msg)
-            print("SMTP SSL: Email sent successfully")
-
-    except Exception as e:
-        print(f"SMTP ERROR: {type(e).__name__}: {e}")
-        raise
+from transformations.transactions.notifications.email_sender import send_email
+from transformations.transactions.notifications.notification_tracker import (
+    ensure_notification_table,
+    get_sent_alert_ids,
+    update_notification_status,
+)
 
 
 def create_alert_email_body(alert_data):
@@ -252,13 +222,27 @@ def send_high_value_alert_emails(df, batch_id):
         )
         return
 
+    catalog = spark.conf.get("finstream.catalog")
+    table_name = ensure_notification_table(catalog)
+
     rows = df.collect()
     print(f"Batch {batch_id}: Processing {len(rows)} alert(s)...")
 
+    alert_ids = [row.alert_id for row in rows]
+    protected_alert_ids = get_sent_alert_ids(table_name, alert_ids)
+
     success_count = 0
     failure_count = 0
+    skipped_count = 0
 
     for row in rows:
+        if row.alert_id in protected_alert_ids:
+            skipped_count += 1
+            print(f"  ⏭️ Alert {row.alert_id} already sent or recently in progress. Skipping.")
+            continue
+
+        attempt_timestamp = spark.sql("SELECT current_timestamp() AS ts").first().ts
+
         try:
             alert_data = {
                 "alert_id": row.alert_id,
@@ -277,7 +261,44 @@ def send_high_value_alert_emails(df, batch_id):
             subject = f"⚠️ High Value Transaction Alert - {alert_data['alert_id']}"
             body = create_alert_email_body(alert_data)
 
+            update_notification_status(
+                table_name,
+                [
+                    {
+                        "alert_id": row.alert_id,
+                        "alert_type": "HIGH_VALUE_TRANSACTION",
+                        "customer_email": row.customer_email,
+                        "status": "IN_PROGRESS",
+                        "attempt_count": 1,
+                        "sent_at": None,
+                        "last_attempt_at": attempt_timestamp,
+                        "error_message": None,
+                        "updated_at": attempt_timestamp,
+                    }
+                ],
+                new_attempt=True,
+            )
+
             send_email(row.customer_email, subject, body, EMAIL_FROM, APP_PASSWORD)
+
+            success_timestamp = spark.sql("SELECT current_timestamp() AS ts").first().ts
+
+            update_notification_status(
+                table_name,
+                [
+                    {
+                        "alert_id": row.alert_id,
+                        "alert_type": "HIGH_VALUE_TRANSACTION",
+                        "customer_email": row.customer_email,
+                        "status": "SENT",
+                        "attempt_count": 1,
+                        "sent_at": success_timestamp,
+                        "last_attempt_at": attempt_timestamp,
+                        "error_message": None,
+                        "updated_at": success_timestamp,
+                    }
+                ],
+            )
 
             success_count += 1
             print(
@@ -291,11 +312,34 @@ def send_high_value_alert_emails(df, batch_id):
             ValueError,
             smtplib.SMTPException,
         ) as e:
+            failure_timestamp = (
+                spark.sql("SELECT current_timestamp() AS ts").first().ts
+            )
+
+            update_notification_status(
+                table_name,
+                [
+                    {
+                        "alert_id": row.alert_id,
+                        "alert_type": "HIGH_VALUE_TRANSACTION",
+                        "customer_email": row.customer_email,
+                        "status": "FAILED",
+                        "attempt_count": 1,
+                        "sent_at": None,
+                        "last_attempt_at": attempt_timestamp,
+                        "error_message": str(e)[:1000],
+                        "updated_at": failure_timestamp,
+                    }
+                ],
+            )
+
             failure_count += 1
             print(f"  ❌ Error processing alert {row.alert_id}: {e}")
 
     print(
-        f"Batch {batch_id} complete: {success_count} succeeded, {failure_count} failed"
+        f"📊 Batch {batch_id} complete: "
+        f"{success_count} sent, {failure_count} failed, "
+        f"{skipped_count} skipped"
     )
 
 
