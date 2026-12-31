@@ -238,7 +238,9 @@ def send_high_value_alert_emails(df, batch_id):
     for row in rows:
         if row.alert_id in protected_alert_ids:
             skipped_count += 1
-            print(f"  ⏭️ Alert {row.alert_id} already sent or recently in progress. Skipping.")
+            print(
+                f"  ⏭️ Alert {row.alert_id} already sent or recently in progress. Skipping."
+            )
             continue
 
         attempt_timestamp = spark.sql("SELECT current_timestamp() AS ts").first().ts
@@ -312,9 +314,7 @@ def send_high_value_alert_emails(df, batch_id):
             ValueError,
             smtplib.SMTPException,
         ) as e:
-            failure_timestamp = (
-                spark.sql("SELECT current_timestamp() AS ts").first().ts
-            )
+            failure_timestamp = spark.sql("SELECT current_timestamp() AS ts").first().ts
 
             update_notification_status(
                 table_name,

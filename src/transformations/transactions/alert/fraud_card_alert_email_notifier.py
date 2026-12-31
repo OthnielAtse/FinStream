@@ -239,7 +239,9 @@ def send_fraud_alert_emails(df, batch_id):
     for row in rows:
         if row.alert_id in protected_alert_ids:
             skipped_count += 1
-            print(f"⏭️ Alert {row.alert_id} already sent or recently in progress. Skipping.")
+            print(
+                f"⏭️ Alert {row.alert_id} already sent or recently in progress. Skipping."
+            )
             continue
 
         attempt_timestamp = spark.sql("SELECT current_timestamp() AS ts").first().ts
