@@ -146,6 +146,9 @@ jobs:
       - name: Validate DEV Bundle
         run: databricks bundle validate -t dev
 
+      - name: Install build dependencies
+        run: python -m pip install build
+
       - name: Deploy DEV Bundle
         run: databricks bundle deploy -t dev
 
@@ -204,6 +207,9 @@ jobs:
 
       - name: Validate PROD Bundle
         run: databricks bundle validate -t prod
+
+      - name: Install build dependencies
+        run: python -m pip install build
 
       - name: Deploy PROD Bundle
         run: databricks bundle deploy -t prod
